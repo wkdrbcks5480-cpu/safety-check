@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>현장 출장 안전 체크리스트</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans KR & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- QRCode.js 라이브러리 (QR코드 생성용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        .check-box-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .check-box-btn:active {
+            transform: scale(0.92);
+        }
+        .modal-backdrop {
+            transition: opacity 0.2s ease-out;
+        }
+        .modal-panel {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease-out;
+        }
+    </style>
+</head>
+<body class="antialiased pb-24">
+
+    <!-- 상단 고정 헤더 영역 -->
+    <header class="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+        <div class="max-w-2xl mx-auto px-4 pt-4 pb-3.5">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-emerald-500/20 border border-emerald-400/40 p-2 rounded-xl text-emerald-400">
+                        <i data-lucide="shield-check" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <span class="text-[11px] font-semibold tracking-wider text-emerald-400 uppercase block">Field Trip Safety Checklist</span>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">현장 출장 안전 체크리스트</h1>
+                    </div>
+                </div>
+                <!-- QR코드 모달 열기 버튼 -->
+                <button onclick="openQrModal()" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 border border-slate-700 text-slate-100 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition shadow-sm shrink-0">
+                    <i data-lucide="qr-code" class="w-4 h-4 text-emerald-400"></i>
+                    <span>QR 접속</span>
+                </button>
+            </div>
+
+            <!-- 실시간 완료율 프로그레스 바 -->
+            <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700/80">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                    <span class="text-slate-300 font-medium">안전수칙 체크 현황 (<span id="checkedCount" class="text-white font-bold">0</span>/<span id="totalCount">0</span>)</span>
+                    <span id="progressPercent" class="text-emerald-400 font-bold text-sm">0%</span>
+                </div>
+                <div class="w-full bg-slate-700 rounded-full h-2.5 overflow-hidden">
+                    <div id="progressBar" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <main class="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+
+        <!-- 필터 및 새 항목 추가 액션 바 -->
+        <section class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex bg-slate-200/80 p-1 rounded-xl" role="group">
+                <button onclick="setFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">전체</button>
+                <button onclick="setFilter('unchecked')" id="filter-unchecked" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">미완료</button>
+                <button onclick="setFilter('checked')" id="filter-checked" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">완료</button>
+            </div>
+            <button onclick="openAddModal()" class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 active:bg-slate-700 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4 text-emerald-400"></i>
+                <span>항목 추가</span>
+            </button>
+        </section>
+
+        <!-- 카테고리별 체크리스트 컨테이너 -->
+        <div id="checklistContainer" class="space-y-4">
+            <!-- JavaScript로 동적 렌더링 -->
+        </div>
+
+        <!-- 빈 상태 안내 (필터 결과 없을 때) -->
+        <div id="emptyState" class="hidden bg-white rounded-2xl p-8 text-center border border-slate-200/80">
+            <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="clipboard-check" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold text-slate-700">표시할 체크리스트 항목이 없습니다.</p>
+            <p class="text-xs text-slate-400 mt-1">다른 필터를 선택하거나 새 항목을 추가해 보세요.</p>
+        </div>
+
+    </main>
+
+    <!-- 하단 고정 유틸리티 바 (요약 복사 & 초기화) -->
+    <footer class="fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+        <div class="max-w-2xl mx-auto flex items-center justify-between gap-2.5">
+            <button onclick="openResetModal()" class="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold transition shrink-0">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-500"></i>
+                <span>초기화</span>
+            </button>
+            <button onclick="copySummaryReport()" class="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition">
+                <i data-lucide="share-2" class="w-4 h-4"></i>
+                <span>체크 결과 텍스트 복사 (공유용)</span>
+            </button>
+        </div>
+    </footer>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-2">
+        <div class="bg-slate-900/95 text-white px-4 py-2.5 rounded-full shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 border border-slate-700">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+            <span id="toastMessage">완료되었습니다.</span>
+        </div>
+    </div>
+
+    <!-- 1. QR코드 접속 모달 -->
+    <div id="qrModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs modal-backdrop">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 modal-panel">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 bg-slate-100 rounded-xl text-slate-800">
+                        <i data-lucide="qr-code" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">현장 모바일 QR 접속</h3>
+                </div>
+                <button onclick="closeModal('qrModal')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                스마트폰 카메라로 아래 QR코드를 스캔하면 별도 설치 없이 현재 안전 체크리스트 페이지로 바로 접속할 수 있습니다.
+            </p>
+
+            <!-- QR 코드 렌더링 영역 -->
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 flex flex-col items-center justify-center mb-4">
+                <div id="qrcodeContainer" class="bg-white p-3 rounded-xl shadow-xs border border-slate-100"></div>
+                <p id="currentUrlText" class="text-[11px] text-slate-400 mt-3 break-all text-center max-w-full line-clamp-2"></p>
+            </div>
+
+            <!-- 로컬 파일(file://) 접속 시 안내 배지 -->
+            <div id="localFileWarning" class="hidden mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 leading-relaxed">
+                <strong>안내:</strong> 현재 PC 로컬 파일(<code>file://</code>)로 열려 있습니다. 스마트폰에서 QR로 접속하려면 이 HTML 파일을 무료 호스팅(Netlify Drop, GitHub Pages 등)에 올린 뒤 생성된 웹 주소로 접속해 주세요.
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="downloadQrImage()" class="flex items-center justify-center gap-1.5 py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold transition">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>QR 이미지 저장</span>
+                </button>
+                <button onclick="copyPageUrl()" class="flex items-center justify-center gap-1.5 py-2.5 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition">
+                    <i data-lucide="link" class="w-4 h-4 text-emerald-400"></i>
+                    <span>링크 주소 복사</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 항목 추가 / 수정 모달 -->
+    <div id="itemModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs modal-backdrop">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 modal-panel">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="itemModalTitle" class="text-base font-bold text-slate-900">새 안전 점검 항목 추가</h3>
+                <button onclick="closeModal('itemModal')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="itemForm" onsubmit="saveItemForm(event)" class="space-y-4">
+                <input type="hidden" id="editItemId">
+                <div>
+                    <label for="itemCategory" class="block text-xs font-semibold text-slate-700 mb-1.5">점검 구역 (카테고리)</label>
+                    <select id="itemCategory" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white">
+                        <option value="출발 전·복장 및 보호구 착용">출발 전·복장 및 보호구 착용</option>
+                        <option value="이동·계단·보행 안전수칙">이동·계단·보행 안전수칙</option>
+                        <option value="기계실·전기실·설비구역 본인 안전">기계실·전기실·설비구역 본인 안전</option>
+                        <option value="옥상·외부·고소 구역 이동 안전">옥상·외부·고소 구역 이동 안전</option>
+                        <option value="단독 행동 방지·비상대응·복귀">단독 행동 방지·비상대응·복귀</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="itemText" class="block text-xs font-semibold text-slate-700 mb-1.5">점검 항목 내용</label>
+                    <textarea id="itemText" rows="3" required placeholder="예: 어두운 계단 이동 시 스마트폰 보지 않고 손전등 켜기" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white resize-none"></textarea>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('itemModal')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">취소</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. 초기화 확인 모달 -->
+    <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs modal-backdrop">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 modal-panel">
+            <div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-1.5">체크리스트를 초기화할까요?</h3>
+            <p class="text-xs text-slate-500 leading-relaxed mb-5">
+                체크 표시와 작성된 현장 메모가 초기화됩니다. 원하는 방식을 선택해 주세요.
+            </p>
+            <div class="space-y-2">
+                <button onclick="executeReset(false)" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-semibold transition">
+                    체크·메모만 초기화 (추가한 항목 유지)
+                </button>
+                <button onclick="executeReset(true)" class="w-full py-2.5 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs sm:text-sm font-semibold transition">
+                    기본 표준 리스트로 완전 초기화
+                </button>
+                <button onclick="closeModal('resetModal')" class="w-full py-2 px-4 text-slate-500 hover:text-slate-800 text-xs font-medium transition mt-1">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 클립보드 복사용 숨겨진 textarea -->
+    <textarea id="clipboardHelper" class="fixed -top-96 left-0 opacity-0 pointer-events-none" aria-hidden="true"></textarea>
+
+    <script>
+        // ==========================================
+        // 1. 기본 데이터 및 상태 관리
+        // ==========================================
+        const STORAGE_KEY = 'field_trip_safety_checklist_v2';
+
+        const CATEGORIES = [
+            { id: '출발 전·복장 및 보호구 착용', icon: 'hard-hat', badgeColor: 'bg-blue-50 text-blue-700 border-blue-200' },
+            { id: '이동·계단·보행 안전수칙', icon: 'footprints', badgeColor: 'bg-teal-50 text-teal-700 border-teal-200' },
+            { id: '기계실·전기실·설비구역 본인 안전', icon: 'zap', badgeColor: 'bg-amber-50 text-amber-700 border-amber-200' },
+            { id: '옥상·외부·고소 구역 이동 안전', icon: 'arrow-up-right', badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+            { id: '단독 행동 방지·비상대응·복귀', icon: 'shield-alert', badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+        ];
+
+        const DEFAULT_ITEMS = [
+            // [출발 전·복장 및 보호구 착용]
+            { id: 'item-1', category: '출발 전·복장 및 보호구 착용', text: '미끄럼 방지화 착용 (접지력 좋은 안전화 또는 운동화)', checked: false, note: '' },
+            { id: 'item-2', category: '출발 전·복장 및 보호구 착용', text: '안전모 턱끈 체결 및 휴대용 랜턴(손전등) 지참', checked: false, note: '' },
+            { id: 'item-3', category: '출발 전·복장 및 보호구 착용', text: '양손이 자유로운 가방·파우치 착용 (서류·장비 한손에 들고 이동 금지)', checked: false, note: '' },
+            // [이동·계단·보행 안전수칙]
+            { id: 'item-4', category: '이동·계단·보행 안전수칙', text: '이동 중 스마트폰·서류 확인 금지 (반드시 멈춰 선 상태에서 확인)', checked: false, note: '' },
+            { id: 'item-5', category: '이동·계단·보행 안전수칙', text: '계단 이용 시 핸드레일(난간) 파지 및 1단씩 천천히 이동', checked: false, note: '' },
+            { id: 'item-6', category: '이동·계단·보행 안전수칙', text: '바닥 물기·단차·자재 적치 구간 및 개구부 발밑 주시', checked: false, note: '' },
+            // [기계실·전기실·설비구역 본인 안전]
+            { id: 'item-7', category: '기계실·전기실·설비구역 본인 안전', text: '낮은 천장·돌출 배관·덕트 통과 시 머리 충돌 주의', checked: false, note: '' },
+            { id: 'item-8', category: '기계실·전기실·설비구역 본인 안전', text: '분전반·고온배관·회전체 설비 맨손 접촉 및 임의 조작 금지', checked: false, note: '' },
+            { id: 'item-9', category: '기계실·전기실·설비구역 본인 안전', text: '환기 불량·밀폐구역 단독 진입 금지 (담당자 동행 및 환기 확인)', checked: false, note: '' },
+            // [옥상·외부·고소 구역 이동 안전]
+            { id: 'item-10', category: '옥상·외부·고소 구역 이동 안전', text: '옥상 난간 1.5m 이내 접근 및 난간에 몸 기대기 금지', checked: false, note: '' },
+            { id: 'item-11', category: '옥상·외부·고소 구역 이동 안전', text: '사다리 이용 시 3점 지지 원칙 준수 (최상단 발판 올라서기 금지)', checked: false, note: '' },
+            { id: 'item-12', category: '옥상·외부·고소 구역 이동 안전', text: '강풍·우천·결빙 등 악천후 시 옥외 및 지붕 구역 이동 즉시 중단', checked: false, note: '' },
+            // [단독 행동 방지·비상대응·복귀]
+            { id: 'item-13', category: '단독 행동 방지·비상대응·복귀', text: '휴대폰 배터리 50% 이상 유지 및 현장 담당자 비상연락망 확보', checked: false, note: '' },
+            { id: 'item-14', category: '단독 행동 방지·비상대응·복귀', text: '안내자·동행자 시야 이탈 및 허가되지 않은 구역 단독 진입 금지', checked: false, note: '' },
+            { id: 'item-15', category: '단독 행동 방지·비상대응·복귀', text: '출장 종료 후 현장 퇴실 및 안전 복귀 확인', checked: false, note: '' }
+        ];
+
+        let state = {
+            items: [],
+            filter: 'all',
+            openNotes: {}
+        };
+
+        // ==========================================
+        // 2. 초기화 및 LocalStorage 동기화
+        // ==========================================
+        function cloneDefaultItems() {
+            return DEFAULT_ITEMS.map(item => ({ ...item }));
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+                        state.items = parsed.items;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('저장된 데이터 로드 오류:', e);
+            }
+            // 저장 데이터가 없거나 비어 있으면 기본 리스트로 복원
+            state.items = cloneDefaultItems();
+            saveState();
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    items: state.items
+                }));
+            } catch (e) {
+                console.error('데이터 저장 오류:', e);
+            }
+        }
+
+        // ==========================================
+        // 3. UI 렌더링 로직
+        // ==========================================
+        function renderChecklist() {
+            const container = document.getElementById('checklistContainer');
+            const emptyState = document.getElementById('emptyState');
+            container.innerHTML = '';
+
+            let totalVisibleItems = 0;
+
+            CATEGORIES.forEach(cat => {
+                const catItems = state.items.filter(item => item.category === cat.id);
+                const filteredItems = catItems.filter(item => {
+                    if (state.filter === 'checked') return item.checked;
+                    if (state.filter === 'unchecked') return !item.checked;
+                    return true;
+                });
+
+                if (filteredItems.length === 0) return;
+                totalVisibleItems += filteredItems.length;
+
+                const catCheckedCount = catItems.filter(i => i.checked).length;
+
+                const section = document.createElement('section');
+                section.className = 'bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden';
+
+                // 카테고리 헤더
+                const headerHtml = `
+                    <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="p-1.5 rounded-lg border ${cat.badgeColor}">
+                                <i data-lucide="${cat.icon}" class="w-4 h-4"></i>
+                            </span>
+                            <h3 class="text-sm font-bold text-slate-800">${escapeHtml(cat.id)}</h3>
+                        </div>
+                        <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full ${catCheckedCount === catItems.length && catItems.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200/70 text-slate-600'}">
+                            ${catCheckedCount}/${catItems.length}
+                        </span>
+                    </div>
+                `;
+
+                // 항목 리스트
+                const itemsHtml = filteredItems.map(item => {
+                    const isNoteOpen = !!state.openNotes[item.id] || (item.note && item.note.trim().length > 0);
+                    return `
+                        <div class="p-3.5 sm:p-4 border-b last:border-b-0 border-slate-100 transition-colors ${item.checked ? 'bg-emerald-50/25' : 'bg-white'}">
+                            <div class="flex items-start gap-3">
+                                <!-- 큰 터치 체크박스 버튼 -->
+                                <button type="button" onclick="toggleItem('${item.id}')" aria-label="체크 전환"
+                                    class="check-box-btn mt-0.5 w-7 h-7 rounded-xl flex items-center justify-center shrink-0 border-2 ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs' : 'bg-white border-slate-300 hover:border-slate-400 text-transparent'}">
+                                    <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+                                </button>
+
+                                <!-- 항목 텍스트 (클릭 시 체크 토글) -->
+                                <div onclick="toggleItem('${item.id}')" class="flex-1 cursor-pointer select-none pt-0.5">
+                                    <p class="text-sm sm:text-[15px] leading-snug font-medium transition-all ${item.checked ? 'line-through text-slate-400' : 'text-slate-800'}">
+                                        ${escapeHtml(item.text)}
+                                    </p>
+                                </div>
+
+                                <!-- 우측 액션 버튼 (메모, 수정, 삭제) -->
+                                <div class="flex items-center gap-0.5 shrink-0">
+                                    <button type="button" onclick="toggleNote('${item.id}')" title="현장 메모"
+                                        class="p-1.5 rounded-lg transition ${item.note ? 'text-amber-600 bg-amber-50' : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'}">
+                                        <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+                                    </button>
+                                    <button type="button" onclick="openEditModal('${item.id}')" title="항목 수정"
+                                        class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+                                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                                    </button>
+                                    <button type="button" onclick="deleteItem('${item.id}')" title="항목 삭제"
+                                        class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 항목별 특이사항 메모 입력란 -->
+                            <div class="${isNoteOpen ? 'block' : 'hidden'} mt-2.5 pl-10">
+                                <div class="relative">
+                                    <input type="text" value="${escapeHtml(item.note || '')}"
+                                        oninput="updateItemNote('${item.id}', this.value)"
+                                        placeholder="현장 특이사항이나 주의 메모를 입력하세요..."
+                                        class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition">
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                section.innerHTML = headerHtml + `<div>${itemsHtml}</div>`;
+                container.appendChild(section);
+            });
+
+            if (totalVisibleItems === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            updateProgress();
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+        }
+
+        function updateProgress() {
+            const total = state.items.length;
+            const checked = state.items.filter(i => i.checked).length;
+            const percent = total === 0 ? 0 : Math.round((checked / total) * 100);
+
+            document.getElementById('checkedCount').textContent = checked;
+            document.getElementById('totalCount').textContent = total;
+            document.getElementById('progressPercent').textContent = `${percent}%`;
+            document.getElementById('progressBar').style.width = `${percent}%`;
+        }
+
+        // ==========================================
+        // 4. 체크리스트 인터랙션 (체크, 메모, 추가/수정/삭제)
+        // ==========================================
+        function toggleItem(id) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item.checked = !item.checked;
+            saveState();
+            renderChecklist();
+        }
+
+        function toggleNote(id) {
+            state.openNotes[id] = !state.openNotes[id];
+            renderChecklist();
+        }
+
+        function updateItemNote(id, value) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item.note = value;
+            saveState();
+        }
+
+        function setFilter(filterType) {
+            state.filter = filterType;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            });
+            const activeBtn = document.getElementById(`filter-${filterType}`);
+            if (activeBtn) {
+                activeBtn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+            }
+            renderChecklist();
+        }
+
+        function openAddModal() {
+            document.getElementById('itemModalTitle').textContent = '새 안전 점검 항목 추가';
+            document.getElementById('editItemId').value = '';
+            document.getElementById('itemCategory').value = CATEGORIES[0].id;
+            document.getElementById('itemText').value = '';
+            openModal('itemModal');
+            setTimeout(() => document.getElementById('itemText').focus(), 100);
+        }
+
+        function openEditModal(id) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            document.getElementById('itemModalTitle').textContent = '안전 점검 항목 수정';
+            document.getElementById('editItemId').value = item.id;
+            document.getElementById('itemCategory').value = item.category;
+            document.getElementById('itemText').value = item.text;
+            openModal('itemModal');
+        }
+
+        function saveItemForm(event) {
+            event.preventDefault();
+            const id = document.getElementById('editItemId').value;
+            const category = document.getElementById('itemCategory').value;
+            const text = document.getElementById('itemText').value.trim();
+
+            if (!text) return;
+
+            if (id) {
+                const item = state.items.find(i => i.id === id);
+                if (item) {
+                    item.category = category;
+                    item.text = text;
+                }
+                showToast('점검 항목이 수정되었습니다.');
+            } else {
+                state.items.push({
+                    id: 'custom-' + Date.now(),
+                    category,
+                    text,
+                    checked: false,
+                    note: ''
+                });
+                showToast('새 점검 항목이 추가되었습니다.');
+            }
+
+            saveState();
+            renderChecklist();
+            closeModal('itemModal');
+        }
+
+        function deleteItem(id) {
+            state.items = state.items.filter(i => i.id !== id);
+            saveState();
+            renderChecklist();
+            showToast('항목이 삭제되었습니다.');
+        }
+
+        // ==========================================
+        // 5. 초기화 모달 및 실행
+        // ==========================================
+        function openResetModal() {
+            openModal('resetModal');
+        }
+
+        function executeReset(fullReset) {
+            if (fullReset) {
+                state.items = cloneDefaultItems();
+                state.openNotes = {};
+                showToast('기본 표준 리스트로 완전 초기화되었습니다.');
+            } else {
+                state.items.forEach(item => {
+                    item.checked = false;
+                    item.note = '';
+                });
+                state.openNotes = {};
+                showToast('체크와 메모가 초기화되었습니다.');
+            }
+            saveState();
+            renderChecklist();
+            closeModal('resetModal');
+        }
+
+        // ==========================================
+        // 6. QR코드 생성 및 공유 기능
+        // ==========================================
+        let qrInstance = null;
+
+        function openQrModal() {
+            const currentUrl = window.location.href;
+            document.getElementById('currentUrlText').textContent = currentUrl;
+
+            const warningEl = document.getElementById('localFileWarning');
+            if (currentUrl.startsWith('file://')) {
+                warningEl.classList.remove('hidden');
+            } else {
+                warningEl.classList.add('hidden');
+            }
+
+            const qrContainer = document.getElementById('qrcodeContainer');
+            qrContainer.innerHTML = '';
+
+            if (window.QRCode) {
+                qrInstance = new QRCode(qrContainer, {
+                    text: currentUrl,
+                    width: 190,
+                    height: 190,
+                    colorDark: '#0f172a',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+
+            openModal('qrModal');
+        }
+
+        function downloadQrImage() {
+            const qrContainer = document.getElementById('qrcodeContainer');
+            const canvas = qrContainer.querySelector('canvas');
+            const img = qrContainer.querySelector('img');
+            let dataUrl = '';
+
+            if (canvas) {
+                dataUrl = canvas.toDataURL('image/png');
+            } else if (img && img.src) {
+                dataUrl = img.src;
+            }
+
+            if (dataUrl) {
+                const link = document.createElement('a');
+                link.href = dataUrl;
+                link.download = '현장출장_안전체크리스트_QR.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('QR코드 이미지가 저장되었습니다.');
+            } else {
+                showToast('QR 이미지를 생성할 수 없습니다.');
+            }
+        }
+
+        function copyPageUrl() {
+            copyToClipboard(window.location.href, '접속 링크 주소가 복사되었습니다.');
+        }
+
+        // ==========================================
+        // 7. 점검 결과 요약 텍스트 복사
+        // ==========================================
+        function copySummaryReport() {
+            const total = state.items.length;
+            const checked = state.items.filter(i => i.checked).length;
+            const percent = total === 0 ? 0 : Math.round((checked / total) * 100);
+
+            let lines = [];
+            lines.push(`[현장 출장 안전 체크리스트]`);
+            lines.push(`- 안전수칙 체크 현황: ${percent}% (${checked}/${total} 완료)`);
+            lines.push(``);
+
+            CATEGORIES.forEach(cat => {
+                const catItems = state.items.filter(i => i.category === cat.id);
+                if (catItems.length === 0) return;
+                lines.push(`■ ${cat.id}`);
+                catItems.forEach(item => {
+                    const mark = item.checked ? '[V]' : '[ ]';
+                    lines.push(`${mark} ${item.text}`);
+                    if (item.note && item.note.trim()) {
+                        lines.push(`   └ 메모: ${item.note.trim()}`);
+                    }
+                });
+                lines.push(``);
+            });
+
+            copyToClipboard(lines.join('\n').trim(), '체크 결과가 클립보드에 복사되었습니다.');
+        }
+
+        // ==========================================
+        // 8. 공통 유틸리티 (모달, 토스트, 클립보드)
+        // ==========================================
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 모달 배경 클릭 시 닫기
+        document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+            backdrop.addEventListener('click', (e) => {
+                if (e.target === backdrop) {
+                    closeModal(backdrop.id);
+                }
+            });
+        });
+
+        let toastTimer = null;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMessage');
+            toastMsg.textContent = message;
+
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2400);
+        }
+
+        function copyToClipboard(text, successMsg) {
+            const helper = document.getElementById('clipboardHelper');
+            helper.value = text;
+            helper.select();
+            helper.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast(successMsg);
+            } catch (err) {
+                showToast('복사에 실패했습니다.');
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // 앱 시작
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderChecklist();
+        });
+    </script>
+</body>
+</html>
